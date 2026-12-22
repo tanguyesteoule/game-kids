@@ -129,6 +129,10 @@ const Sound = {
         // iPhone (iOS 17+) : jouer les sons même avec l'interrupteur silencieux
         try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* */ }
         this.ctx = new AC();
+        const c = this.ctx;
+        c.onstatechange = () => {
+          if (c.state !== 'running' && c.state !== 'closed' && !document.hidden) setTimeout(() => c.resume().catch(() => {}), 50);
+        };
         this.master = this.ctx.createGain();
         this.master.connect(this.ctx.destination);
         const len = this.ctx.sampleRate;
@@ -145,15 +149,8 @@ const Sound = {
     const c = this.ctx;
     if (!c || c.state === 'running') return;
     if (c.state === 'closed') { this.ctx = null; this.init(); return; }
-    const p = c.resume();
-    // si l'audio reste bloqué, on recrée un contexte neuf (pendant le geste de l'utilisateur)
-    setTimeout(() => {
-      if (this.ctx === c && c.state !== 'running') {
-        try { c.close(); } catch (e) { /* */ }
-        this.ctx = null; this.init();
-      }
-    }, 400);
-    return p;
+    // NB : surtout ne pas recréer le contexte ici — sur iPhone un contexte créé hors geste reste muet
+    return c.resume().catch(() => {});
   },
   setVolume(v) { if (this.master) this.master.gain.value = v; },
   _env(g, t0, vol, attack, dur) {
@@ -259,7 +256,7 @@ const FUNNY = ['pop', 'pouet', 'squeak', 'laser', 'boing', 'magic'];
 
 /* ---------- Voix (synthèse vocale du téléphone) ---------- */
 const Voice = {
-  v: null, unlocked: false, _keep: [],
+  v: null, vEn: null, unlocked: false, _keep: [],
   init() {
     if (!('speechSynthesis' in window)) return;
     this.choose();
@@ -274,6 +271,12 @@ const Voice = {
     this.v = frFR.find(v => /google/i.test(v.name))
       || frFR.find(v => /amélie|amelie|audrey|aurélie|aurelie|marie|thomas/i.test(v.name) && v.localService)
       || frFR.find(v => v.localService) || frFR[0] || fr[0] || null;
+    // voix anglaise : britannique de préférence, sinon américaine
+    const en = vs.filter(v => /^en/i.test(v.lang));
+    const pref = l => en.filter(v => new RegExp('en[-_]' + l, 'i').test(v.lang));
+    const gb = pref('GB'), us = pref('US');
+    this.vEn = gb.find(v => /google/i.test(v.name)) || gb.find(v => v.localService) || gb[0]
+      || us.find(v => /google/i.test(v.name)) || us.find(v => v.localService) || us[0] || en[0] || null;
   },
   /** iPhone : la voix ne marche qu'après une phrase lancée PENDANT un geste (touchend / click). */
   unlock() {
@@ -282,28 +285,40 @@ const Voice = {
     try {
       const u = new SpeechSynthesisUtterance(' ');
       u.lang = 'fr-FR'; u.volume = 0;
-      this._keep.push(u);
+      this._keep = [u];
       speechSynthesis.speak(u);
     } catch (e) { /* */ }
   },
-  /** Parle ; la promesse se résout à la fin (ou après un délai de secours). */
+  /**
+   * Parle ; la promesse se résout à la fin (ou après un délai de secours).
+   * Le texte peut contenir des morceaux en anglais : « Où est {en:cat} ? »
+   */
   say(text, o = {}) {
     return new Promise(res => {
       if (!text || !text.trim() || !Store.s.voice || !('speechSynthesis' in window)) return res();
       const ss = speechSynthesis;
       if (!this.v) this.choose();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'fr-FR'; if (this.v) u.voice = this.v;
-      u.rate = (o.rate || 1) * Store.s.rate; u.pitch = o.pitch || 1.1; u.volume = 1;
-      // garder une référence : sinon Safari peut arrêter la phrase en route (ramasse-miettes)
-      this._keep.push(u); if (this._keep.length > 5) this._keep.shift();
+      const parts = [];
+      text.split(/\{en:([^}]*)\}/).forEach((t, i) => { if (/[a-z0-9\u00C0-\u017F]/i.test(t)) parts.push({ t, en: i % 2 === 1 }); });
+      if (!parts.length) return res();
       let done = false;
       const fin = () => { if (!done) { done = true; res(); } };
-      u.onend = fin; u.onerror = fin;
-      setTimeout(fin, 1500 + text.length * 95 / u.rate);
+      const us = parts.map((p, i) => {
+        const u = new SpeechSynthesisUtterance(p.t);
+        if (p.en) { u.lang = this.vEn ? this.vEn.lang : 'en-GB'; if (this.vEn) u.voice = this.vEn; u.rate = 0.85 * Store.s.rate; u.pitch = 1.05; }
+        else { u.lang = 'fr-FR'; if (this.v) u.voice = this.v; u.rate = (o.rate || 1) * Store.s.rate; u.pitch = o.pitch || 1.1; }
+        u.volume = 1;
+        u.onerror = fin;
+        if (i === parts.length - 1) u.onend = fin;
+        return u;
+      });
+      // garder une référence : sinon Safari peut arrêter la phrase en route (ramasse-miettes)
+      this._keep = us;
+      setTimeout(fin, 1500 + text.length * 100 / Store.s.rate + parts.length * 400);
+      const go = () => us.forEach(u => ss.speak(u));
       if (ss.paused) ss.resume();
-      if (ss.speaking || ss.pending) { ss.cancel(); setTimeout(() => ss.speak(u), 80); }
-      else ss.speak(u);
+      if (ss.speaking || ss.pending) { ss.cancel(); setTimeout(go, 80); }
+      else go();
     });
   },
   stop() { if ('speechSynthesis' in window) speechSynthesis.cancel(); },
@@ -487,6 +502,7 @@ const CATS = {
   lettres: { name: 'Les lettres', icon: '🔤', color: '#4dabf7' },
   musique: { name: 'La musique', icon: '🎵', color: '#b57bff' },
   jeux: { name: 'Les jeux', icon: '🎈', color: '#2fbf71' },
+  anglais: { name: "L'anglais", icon: '🇬🇧', color: '#ef5b7b' },
 };
 const GAMES = {};
 const GAME_LIST = [];
@@ -585,13 +601,13 @@ class Session {
       },
       /** Mauvaise réponse (jamais bloquant : indice après 2 erreurs) */
       wrong(el, text) {
-        if (ctx.done) return;
+        if (ctx.done) return Promise.resolve();
         ctx.mistakes++;
         Sound.sfx.wrong();
         if (el) restartAnim(el, 'shake');
         let t = text || pick(['Essaie encore !', 'Presque ! Essaie encore !', 'Hmm, essaie encore !']);
         if (ctx.mistakes >= 2 && ctx.hint) { ctx.hint(); t += " Je t'aide un peu, regarde !"; }
-        Voice.say(t);
+        return Voice.say(t);
       },
       /** Pour les jeux libres : gagner une étoile */
       reward(text) {

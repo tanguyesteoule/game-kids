@@ -136,8 +136,8 @@ registerGame({
           if (input === seq.length) { playing = true; ctx.later(() => ctx.win(), 400); }
         } else {
           playing = true; input = 0;
-          ctx.wrong(b, 'Oups ! Écoute encore.');
-          ctx.later(playSeq, 1800);
+          // on attend la fin de la voix avant de rejouer (sinon l'iPhone coupe le son)
+          ctx.wrong(b, 'Oups ! Écoute encore.').then(() => ctx.later(playSeq, 300));
         }
       });
       return b;
@@ -242,7 +242,8 @@ registerGame({
       $$('.beat', dots).forEach(b => b.classList.remove('on'));
       drum.classList.remove('demo');
       listening = true;
-      Voice.say('À toi !');
+      // pas de voix ici : elle couperait le tambour sur iPhone ; signal visuel à la place
+      restartAnim(drum, 'your-turn');
     }
     function evaluate() {
       if (!ctx.alive() || ctx.done) return;
@@ -256,8 +257,7 @@ registerGame({
       }
       if (ok) ctx.win(`${cap(NUM[n])} coups !`);
       else {
-        ctx.wrong(drum, taps.length < n ? 'Encore un peu ! Écoute bien.' : taps.length > n ? "Oh, c'est trop ! Écoute bien." : 'Presque ! Écoute le rythme.');
-        ctx.later(playPattern, 2000);
+        ctx.wrong(drum, taps.length < n ? 'Encore un peu ! Écoute bien.' : taps.length > n ? "Oh, c'est trop ! Écoute bien." : 'Presque ! Écoute le rythme.').then(() => ctx.later(playPattern, 300));
       }
     }
     tap(drum, () => {

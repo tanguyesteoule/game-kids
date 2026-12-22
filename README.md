@@ -30,6 +30,10 @@ Une voix française lit toutes les consignes (synthèse vocale du téléphone) :
 | | 🥕 Le repas des animaux | compter en glissant de la nourriture (et savoir s'arrêter) |
 | | 🌑 Les ombres | discrimination visuelle |
 | | 🖍️ Dessin magique | dessin libre et tampons |
+| 🇬🇧 Anglais | 📚 L'imagier | découvrir ~60 mots, couleurs et nombres (anglais → français → anglais) |
+| | 👂 Écoute et trouve | entendre un mot anglais, toucher la bonne image |
+| | 🎨 Les couleurs | red, blue, yellow… |
+| | 🔢 Les nombres | one à ten, puis compter les objets en anglais |
 
 ## Pour ne pas frustrer
 
@@ -72,6 +76,7 @@ Après une mise à jour, incrémenter `VERSION` dans `sw.js`.
 
 Paramètres Android → Gestion globale → Synthèse vocale → moteur **Google** et langue **Français (France)**.
 Sur Samsung, le moteur Samsung marche aussi, mais la voix Google est en général plus naturelle.
+Pour l'anglais, il faut aussi une voix anglaise (Android : données vocales Google → anglais ; iPhone : Réglages → Accessibilité → Contenu énoncé → Voix → Anglais).
 
 ## Structure
 

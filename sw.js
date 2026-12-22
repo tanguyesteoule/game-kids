@@ -1,8 +1,8 @@
 /* Service worker : l'appli marche hors ligne une fois ouverte une première fois. */
-const VERSION = 'prairie-v3';
+const VERSION = 'prairie-v4';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
-  'js/core.js', 'js/games-maths.js', 'js/games-lettres.js', 'js/games-musique.js', 'js/games-jeux.js', 'js/app.js',
+  'js/core.js', 'js/games-maths.js', 'js/games-lettres.js', 'js/games-musique.js', 'js/games-jeux.js', 'js/games-anglais.js', 'js/app.js',
   'icons/icon-192.png', 'icons/icon-512.png',
 ];
 self.addEventListener('install', e => {

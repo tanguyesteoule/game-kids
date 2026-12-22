@@ -202,14 +202,14 @@ function showParent() {
   const timer = h('select', {}, [[0, 'Jamais'], [10, '10 min'], [15, '15 min'], [20, '20 min'], [30, '30 min'], [45, '45 min']]
     .map(([v, l]) => h('option', { value: v, selected: +s.timer === v ? 'selected' : null }, l)));
   timer.addEventListener('change', () => { s.timer = +timer.value; App.startTime = Date.now(); Store.save(); });
-  const test = tap(h('button', { class: 'btn small' }, '🔊 Tester la voix'), () => Voice.say(`Bonjour ${s.name || ''} ! Un, deux, trois. La licorne mange une carotte.`));
+  const test = tap(h('button', { class: 'btn small' }, '🔊 Tester la voix'), () => Voice.say(`Bonjour ${s.name || ''} ! Un, deux, trois. En anglais : {en:Hello! One, two, three.}`));
   const sndState = h('span', { class: 'muted' }, 'Son : ' + (Sound.ctx ? Sound.ctx.state : 'non démarré'));
   const testSnd = tap(h('button', { class: 'btn small' }, '🎵 Tester le son'), () => {
     Sound.init();
     [0, 2, 4, 7].forEach((i, k) => Sound.note([262, 330, 392, 523][k], 0.4, 'xylo', k * 0.18));
     setTimeout(() => { sndState.textContent = 'Son : ' + (Sound.ctx ? Sound.ctx.state : 'indisponible'); }, 500);
   });
-  const vname = Voice.v ? `${Voice.v.name} (${Voice.v.lang})` : 'voix par défaut (fr-FR)';
+  const vname = (Voice.v ? `${Voice.v.name} (${Voice.v.lang})` : 'voix par défaut (fr-FR)') + ' · anglais : ' + (Voice.vEn ? `${Voice.vEn.name} (${Voice.vEn.lang})` : 'aucune voix trouvée');
 
   const levelRows = GAME_LIST.filter(g => !g.free).map(g => {
     const sel = h('select', {}, g.levels.map((l, i) => h('option', { value: i + 1, selected: Store.level(g.id) === i + 1 ? 'selected' : null }, `${i + 1} – ${l}`)));
@@ -247,7 +247,8 @@ function showParent() {
           h('li', {}, '🔊 : répéter la consigne.'),
           h('li', {}, 'Après 2 erreurs, la bonne réponse se met à briller.'),
           h('li', {}, "Pour une utilisation hors ligne et en plein écran : menu du navigateur → « Ajouter à l'écran d'accueil »."),
-          h('li', {}, "Si la voix ne parle pas : Paramètres Android → Synthèse vocale → choisir le français (Google)."))),
+          h('li', {}, "Si la voix ne parle pas : Paramètres Android → Synthèse vocale → choisir le français (Google)."),
+          h('li', {}, "Anglais : il faut aussi une voix anglaise sur le téléphone (Android : données vocales Google, anglais ; iPhone : Réglages → Accessibilité → Contenu énoncé → Voix → Anglais)."))),
       h('section', {}, reset)));
   setScreen(el, 'parent');
 }

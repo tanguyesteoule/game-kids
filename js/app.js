@@ -38,9 +38,13 @@ function showIntro() {
     go,
     h('p', { class: 'muted' }, 'Touche pour jouer'));
   setScreen(el, 'intro');
-  tap(el, () => {
+  // « click » (et pas pointerdown) : c'est le seul geste qui débloque son et voix sur iPhone
+  let started = false;
+  el.addEventListener('click', () => {
+    if (started) return;
+    started = true;
     Sound.init();
-    Voice.say(' ');
+    Voice.unlocked = true; // le « Bonjour » de l'accueil, dit tout de suite, sert de déblocage
     if (Store.s.fullscreen && !matchMedia('(display-mode: standalone)').matches && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
     }
@@ -271,7 +275,11 @@ document.addEventListener('visibilitychange', () => {
   else { Sound.wake(); if (App.where === 'game') { App.wake = null; keepAwake(true); } }
 });
 // chaque toucher relance l'audio s'il a été suspendu (indispensable sur Android)
+const wakeAll = () => { if (App.where === 'intro') return; if (Sound.ctx) Sound.wake(); else Sound.init(); Voice.unlock(); };
 document.addEventListener('pointerdown', () => { if (Sound.ctx) Sound.wake(); }, true);
+// sur iPhone, seuls touchend / click comptent comme un geste pour l'audio et la voix
+document.addEventListener('touchend', wakeAll, true);
+document.addEventListener('click', wakeAll, true);
 document.addEventListener('contextmenu', e => e.preventDefault());
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

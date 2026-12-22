@@ -126,6 +126,8 @@ const Sound = {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
+        // iPhone (iOS 17+) : jouer les sons même avec l'interrupteur silencieux
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* */ }
         this.ctx = new AC();
         this.master = this.ctx.createGain();
         this.master.connect(this.ctx.destination);
@@ -257,32 +259,50 @@ const FUNNY = ['pop', 'pouet', 'squeak', 'laser', 'boing', 'magic'];
 
 /* ---------- Voix (synthèse vocale du téléphone) ---------- */
 const Voice = {
-  v: null,
+  v: null, unlocked: false, _keep: [],
   init() {
     if (!('speechSynthesis' in window)) return;
-    const choose = () => {
-      const vs = speechSynthesis.getVoices();
-      const fr = vs.filter(v => /^fr/i.test(v.lang));
-      this.v = fr.find(v => /fr[-_]FR/i.test(v.lang) && /google/i.test(v.name))
-        || fr.find(v => /fr[-_]FR/i.test(v.lang) && v.localService)
-        || fr.find(v => /fr[-_]FR/i.test(v.lang)) || fr[0] || null;
-    };
-    choose();
-    speechSynthesis.addEventListener?.('voiceschanged', choose);
+    this.choose();
+    // Safari charge la liste des voix en retard
+    if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => this.choose());
+    else speechSynthesis.onvoiceschanged = () => this.choose();
+  },
+  choose() {
+    const vs = speechSynthesis.getVoices();
+    const fr = vs.filter(v => /^fr/i.test(v.lang));
+    const frFR = fr.filter(v => /fr[-_]FR/i.test(v.lang));
+    this.v = frFR.find(v => /google/i.test(v.name))
+      || frFR.find(v => /amélie|amelie|audrey|aurélie|aurelie|marie|thomas/i.test(v.name) && v.localService)
+      || frFR.find(v => v.localService) || frFR[0] || fr[0] || null;
+  },
+  /** iPhone : la voix ne marche qu'après une phrase lancée PENDANT un geste (touchend / click). */
+  unlock() {
+    if (this.unlocked || !('speechSynthesis' in window)) return;
+    this.unlocked = true;
+    try {
+      const u = new SpeechSynthesisUtterance(' ');
+      u.lang = 'fr-FR'; u.volume = 0;
+      this._keep.push(u);
+      speechSynthesis.speak(u);
+    } catch (e) { /* */ }
   },
   /** Parle ; la promesse se résout à la fin (ou après un délai de secours). */
   say(text, o = {}) {
     return new Promise(res => {
-      if (!text || !Store.s.voice || !('speechSynthesis' in window)) return res();
+      if (!text || !text.trim() || !Store.s.voice || !('speechSynthesis' in window)) return res();
       const ss = speechSynthesis;
+      if (!this.v) this.choose();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'fr-FR'; if (this.v) u.voice = this.v;
       u.rate = (o.rate || 1) * Store.s.rate; u.pitch = o.pitch || 1.1; u.volume = 1;
+      // garder une référence : sinon Safari peut arrêter la phrase en route (ramasse-miettes)
+      this._keep.push(u); if (this._keep.length > 5) this._keep.shift();
       let done = false;
       const fin = () => { if (!done) { done = true; res(); } };
       u.onend = fin; u.onerror = fin;
       setTimeout(fin, 1500 + text.length * 95 / u.rate);
-      if (ss.speaking || ss.pending) { ss.cancel(); setTimeout(() => ss.speak(u), 60); }
+      if (ss.paused) ss.resume();
+      if (ss.speaking || ss.pending) { ss.cancel(); setTimeout(() => ss.speak(u), 80); }
       else ss.speak(u);
     });
   },

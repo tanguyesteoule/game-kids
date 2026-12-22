@@ -199,12 +199,13 @@ registerGame({
     ctx.area.append(h('div', { class: 'stage' }, h('div', { class: 'duo' }, bear, bird)), listen);
     (async () => {
       if (ctx.first) {
-        await Voice.say("L'ours fait des sons graves, comme ça :"); if (!ctx.alive()) return;
+        await Voice.say("L'ours fait des sons graves, comme ça :"); await sleep(300); if (!ctx.alive()) return;
         restartAnim(bear, 'bump'); playF(lowRef); await sleep(1300); if (!ctx.alive()) return;
-        await Voice.say("L'oiseau fait des sons aigus, comme ça :"); if (!ctx.alive()) return;
+        await Voice.say("L'oiseau fait des sons aigus, comme ça :"); await sleep(300); if (!ctx.alive()) return;
         restartAnim(bird, 'bump'); playF(highRef); await sleep(1300); if (!ctx.alive()) return;
       }
       await ctx.instruct("Écoute bien… C'est l'ours ou l'oiseau ?");
+      await sleep(300);
       if (ctx.alive()) play();
     })();
   },

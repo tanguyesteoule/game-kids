@@ -135,8 +135,23 @@ const Sound = {
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       }
       this.setVolume(Store.s.volume);
-      if (this.ctx.state !== 'running') this.ctx.resume();
+      this.wake();
     } catch (e) { console.warn(e); }
+  },
+  /** Android peut suspendre/interrompre l'audio (voix, veille, arrière-plan) : on relance. */
+  wake() {
+    const c = this.ctx;
+    if (!c || c.state === 'running') return;
+    if (c.state === 'closed') { this.ctx = null; this.init(); return; }
+    const p = c.resume();
+    // si l'audio reste bloqué, on recrée un contexte neuf (pendant le geste de l'utilisateur)
+    setTimeout(() => {
+      if (this.ctx === c && c.state !== 'running') {
+        try { c.close(); } catch (e) { /* */ }
+        this.ctx = null; this.init();
+      }
+    }, 400);
+    return p;
   },
   setVolume(v) { if (this.master) this.master.gain.value = v; },
   _env(g, t0, vol, attack, dur) {
@@ -153,6 +168,7 @@ const Sound = {
   /** Son simple. o: type, vol, when, attack, slide, slideDur, vibrato:[vitesse, profondeur], filter:[type,freq,Q], curve:[[t,f],..] */
   tone(freq, dur = 0.2, o = {}) {
     if (!this.ctx) return;
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     const c = this.ctx, t0 = c.currentTime + (o.when || 0);
     const osc = c.createOscillator(), g = c.createGain();
     osc.type = o.type || 'sine';
@@ -506,8 +522,9 @@ class Session {
     this.progress.children[this.i]?.classList.add('skipped');
     this.i++;
     Sound.sfx.whoosh();
-    Voice.say(pick(['On essaie un autre !', 'Allez, un autre !', "D'accord, on passe !"]));
-    this.next();
+    const tok = this.token;
+    Voice.say(pick(['On essaie un autre !', 'Allez, un autre !', "D'accord, on passe !"]))
+      .then(() => { if (tok === this.token && !this.closed) this.next(); });
   }
   next() {
     if (this.closed) return;
@@ -542,8 +559,9 @@ class Session {
         Sound.sfx.good();
         const r = s.area.getBoundingClientRect();
         burst(r.left + r.width / 2, r.top + r.height / 2, ['⭐', '✨', '💖', '🌟'], 14, 180);
-        Voice.say(text ? `${praise()} ${text}` : praise());
-        ctx.later(() => s.next(), 2100);
+        // on attend la fin de la phrase (au moins 1,4 s) avant l'exercice suivant
+        const spoken = Voice.say(text ? `${praise()} ${text}` : praise());
+        Promise.all([spoken, sleep(1400)]).then(() => ctx.later(() => s.next(), 350));
       },
       /** Mauvaise réponse (jamais bloquant : indice après 2 erreurs) */
       wrong(el, text) {

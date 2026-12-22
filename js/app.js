@@ -199,6 +199,12 @@ function showParent() {
     .map(([v, l]) => h('option', { value: v, selected: +s.timer === v ? 'selected' : null }, l)));
   timer.addEventListener('change', () => { s.timer = +timer.value; App.startTime = Date.now(); Store.save(); });
   const test = tap(h('button', { class: 'btn small' }, '🔊 Tester la voix'), () => Voice.say(`Bonjour ${s.name || ''} ! Un, deux, trois. La licorne mange une carotte.`));
+  const sndState = h('span', { class: 'muted' }, 'Son : ' + (Sound.ctx ? Sound.ctx.state : 'non démarré'));
+  const testSnd = tap(h('button', { class: 'btn small' }, '🎵 Tester le son'), () => {
+    Sound.init();
+    [0, 2, 4, 7].forEach((i, k) => Sound.note([262, 330, 392, 523][k], 0.4, 'xylo', k * 0.18));
+    setTimeout(() => { sndState.textContent = 'Son : ' + (Sound.ctx ? Sound.ctx.state : 'indisponible'); }, 500);
+  });
   const vname = Voice.v ? `${Voice.v.name} (${Voice.v.lang})` : 'voix par défaut (fr-FR)';
 
   const levelRows = GAME_LIST.filter(g => !g.free).map(g => {
@@ -222,6 +228,7 @@ function showParent() {
         field('Vitesse de la voix', rate),
         h('div', { class: 'field' }, h('span', { class: 'muted' }, vname), test),
         field('Volume des sons', vol),
+        h('div', { class: 'field' }, sndState, testSnd),
         field('Difficulté automatique', chk('adaptive')),
         field('Plein écran au démarrage', chk('fullscreen')),
         field('Pause après', timer)),
@@ -261,8 +268,10 @@ setupBack();
 showIntro();
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) Voice.stop();
-  else if (App.where === 'game') { App.wake = null; keepAwake(true); }
+  else { Sound.wake(); if (App.where === 'game') { App.wake = null; keepAwake(true); } }
 });
+// chaque toucher relance l'audio s'il a été suspendu (indispensable sur Android)
+document.addEventListener('pointerdown', () => { if (Sound.ctx) Sound.wake(); }, true);
 document.addEventListener('contextmenu', e => e.preventDefault());
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

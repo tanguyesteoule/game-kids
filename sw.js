@@ -1,5 +1,5 @@
 /* Service worker : l'appli marche hors ligne une fois ouverte une première fois. */
-const VERSION = 'prairie-v1';
+const VERSION = 'prairie-v2';
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/core.js', 'js/games-maths.js', 'js/games-lettres.js', 'js/games-musique.js', 'js/games-jeux.js', 'js/app.js',
